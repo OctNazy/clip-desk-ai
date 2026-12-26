@@ -1,0 +1,10 @@
+<a class="clip" href="/clips/{{ c.id }}">
+  {% if c.render_status == 'ready' %}<video src="/media/{{ c.id }}?r={{ c.revision }}#t=1" preload="metadata" muted></video>
+  {% else %}<div class="thumb">{{ {'queued':'queued','rendering':'rendering','failed':'failed'}[c.render_status] }}</div>{% endif %}
+  <div style="flex:1;min-width:0">
+    <b>{{ c.title or 'No title' }}</b>
+    <div class="muted small">#{{ c.id }} · {{ c.kind }}</div>
+    <div class="small soft">{{ (c.reason or '')|truncate(140) }}</div>
+  </div>
+  <div style="text-align:right"><div class="score">{{ '%g'|format(c.editor_score) if c.editor_score is not none else '–' }}</div><div class="muted small">AI score</div></div>
+</a>

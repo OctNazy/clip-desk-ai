@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Settings - Clip Desk{% endblock %}
+{% block main %}
+<h1>Settings</h1>
+{% if saved %}<div class="card ok" role="status">Saved.</div>{% endif %}
+<form class="card" method="post" action="/settings">
+  <h2><label for="rules" style="margin:0">Rules for the AI editor, one per line</label></h2>
+  <p class="muted small">They are sent with every request. Changes apply to new videos.</p>
+  <textarea id="rules" name="rules" rows="8">{{ rules }}</textarea>
+  <p><button class="btn primary" type="submit">Save</button></p>
+</form>
+<section class="card">
+  <h2>Default frame for new videos</h2>
+  <p>{{ 'Two areas stacked.' if layout else 'The whole frame over a blurred background.' }}</p>
+  <p class="muted small">Change it in the editor of any clip.</p>
+</section>
+<section class="card">
+  <h2>AI</h2>
+  {% if config.MOCK_AI %}<p class="warn">Test mode, no AI.</p>{% else %}
+  <p>Editor: {{ config.LLM_MODEL }}<br>Speech: {{ config.WHISPER_MODEL if config.WHISPER_BACKEND == 'api' else 'local ' ~ config.LOCAL_WHISPER_MODEL }}<br>Frame check: {{ config.VISION_MODEL or 'off' }}</p>{% endif %}
+</section>
+{% endblock %}

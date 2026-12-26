@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Log - Clip Desk{% endblock %}
+{% block main %}
+<h1>Log</h1>
+<section class="card logs">{% for l in logs %}<div><span class="t">{{ l.ts|dt }}</span>  <span class="tag">{{ l.tag }}</span>  {{ l.msg }}</div>{% else %}empty{% endfor %}</section>
+{% endblock %}

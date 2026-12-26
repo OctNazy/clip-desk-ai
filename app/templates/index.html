@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block head %}{% if busy %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
+{% block main %}
+<div>
+  <h1>Overview</h1>
+  <div class="muted">Add a long video. Clip Desk finds complete moments and renders vertical clips for you to review.</div>
+  {% if MOCK_AI %}<div class="warn">Test mode: no AI is called and every candidate is accepted.</div>{% endif %}
+</div>
+{% if error %}<div class="card bad" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" action="/videos" enctype="multipart/form-data" class="card row">
+  <div style="flex:2 1 280px"><label for="url">Link to a video</label><input id="url" name="url" type="url" placeholder="https://"></div>
+  <div style="flex:1 1 220px"><label for="file">or a file</label><input id="file" name="file" type="file" accept="video/*,.mkv"></div>
+  <button class="btn primary" type="submit" style="align-self:flex-end">Find clips</button>
+</form>
+
+<div class="grid">
+  <div class="card stat"><div class="muted">Waiting for review</div><div class="v warn">{{ counts.get('pending', 0) }}</div></div>
+  <div class="card stat"><div class="muted">Approved</div><div class="v ok">{{ counts.get('approved', 0) }}</div></div>
+  <div class="card stat"><div class="muted">AI picks you approved</div><div class="v">{{ rate ~ '%' if rate is not none else '–' }}</div></div>
+  <div class="card stat"><div class="muted">Video processed</div><div class="v">{{ '%.0f'|format(minutes) }} min</div></div>
+</div>
+
+<section class="card">
+  <h2>Videos</h2>
+  {% if not videos %}<p class="muted">Nothing here yet.</p>{% endif %}
+  {% for v in videos %}
+  <div class="line">
+    <div class="row">
+      <span class="pill {{ {'done':'ok','failed':'bad','running':'warn'}.get(v.status,'') }}">{{ v.status }}</span>
+      <span style="overflow-wrap:anywhere">{{ v.name }}</span>
+      <span class="muted small" style="margin-left:auto">{{ v.created_at|dt }}</span>
+    </div>
+    {% if v.status == 'running' %}
+      {% set ns = namespace(found=false) %}
+      <div class="steps">{% for key, label in STEPS %}
+        {% if key == v.step %}{% set ns.found = true %}<div class="step run">{{ label }}<br><small>{{ v.message }}</small></div>
+        {% elif not ns.found and v.step %}<div class="step done">✓ {{ label }}</div>
+        {% else %}<div class="step wait">{{ label }}</div>{% endif %}
+      {% endfor %}</div>
+    {% elif v.status == 'done' %}<div class="muted small">{{ v.duration|tc }} · {{ v.message }}</div>
+    {% elif v.status == 'failed' %}<pre class="err">{{ v.error }}</pre>
+      <form method="post" action="/videos/{{ v.id }}/retry"><button class="btn sm" type="submit">Try again</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Waiting for review</h2>
+  {% if not pending %}<p class="muted">No clips to review.</p>{% endif %}
+  <div class="grid wide">{% for c in pending %}{% include "_clip_card.html" %}{% endfor %}</div>
+</section>
+{% endblock %}

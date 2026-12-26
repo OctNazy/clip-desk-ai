@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ clip.title or 'Clip' }} - Clip Desk{% endblock %}
+{% block head %}{% if clip.render_status in ('queued','rendering') %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block main %}
+<div class="row"><a href="/clips">← Clips</a>{% if next_id %}<a href="/clips/{{ next_id }}" style="margin-left:auto">Next to review →</a>{% endif %}</div>
+{% if error %}<div class="card bad" role="alert">{{ error }}</div>{% endif %}
+<div class="row" style="align-items:flex-start;gap:28px">
+  <div class="stack" style="flex:0 1 330px;min-width:260px">
+    {% if clip.render_status == 'ready' %}<video class="player" src="/media/{{ clip.id }}?r={{ clip.revision }}" controls playsinline preload="metadata"></video>
+    {% else %}<div class="player thumb">{{ {'queued':'Waiting for the worker','rendering':'Rendering','failed':'Render failed: ' ~ (clip.render_error or '')}[clip.render_status] }}</div>{% endif %}
+    <div class="muted small">{{ '%.1f'|format(length) }} s · revision {{ clip.revision }}</div>
+    {% if clip.render_status == 'ready' %}<a class="btn sm" href="/media/{{ clip.id }}?download=1">Download mp4</a>{% endif %}
+  </div>
+
+  <div class="stack" style="flex:999 1 440px;min-width:0;gap:16px">
+    <div class="row" style="align-items:flex-start">
+      <div style="flex:1;min-width:220px"><h1>{{ clip.title or 'No title' }}</h1>
+        <div class="muted" style="overflow-wrap:anywhere">{{ video.name }} · {{ parts[0][0]|tc }} to {{ parts[-1][1]|tc }}</div></div>
+      <div class="card" style="padding:10px 16px;text-align:center"><div class="score">{{ '%g'|format(clip.editor_score) if clip.editor_score is not none else '–' }}</div><div class="muted small">AI score</div></div>
+    </div>
+    <div class="card"><b>Why this moment</b><div class="soft" style="margin-top:6px">{{ clip.reason }}</div></div>
+
+    <form class="card row" method="post" action="/clips/{{ clip.id }}/decide">
+      {% if clip.status == 'pending' %}
+        <button class="btn primary" name="action" value="approved" type="submit">Approve</button>
+        <button class="btn danger" name="action" value="rejected" type="submit">Reject</button>
+      {% else %}<span class="{{ 'ok' if clip.status == 'approved' else 'bad' }}"><b>{{ clip.status|capitalize }}</b> by {{ clip.decided_by }}, {{ clip.decided_at|dt }}</span>
+        <button class="btn sm" name="action" value="pending" type="submit" style="margin-left:auto">Review again</button>{% endif %}
+    </form>
+
+    {% if can_edit %}
+    <form class="card" method="post" action="/clips/{{ clip.id }}/edit">
+      <h2>Editor</h2>
+      <label for="title">Title on the clip</label>
+      <input id="title" name="title" maxlength="100" value="{{ clip.title }}">
+
+      <label for="start">Edges in source seconds, length <span id="len">{{ '%.1f'|format(length) }}</span> s</label>
+      <div class="row" style="gap:8px">
+        <button class="btn sm" type="button" data-nudge="start:-1">−1 s</button>
+        <input name="start" id="start" value="{{ parts[0][0] }}" inputmode="decimal" class="edge">
+        <button class="btn sm" type="button" data-nudge="start:1">+1 s</button>
+        <span class="muted">to</span>
+        <button class="btn sm" type="button" data-nudge="end:-1">−1 s</button>
+        <input name="end" id="end" value="{{ parts[-1][1] }}" inputmode="decimal" class="edge" aria-label="End">
+        <button class="btn sm" type="button" data-nudge="end:1">+1 s</button>
+      </div>
+      <p class="muted small">Pauses cut inside the clip stay cut. Captions follow the new edges, including your corrections.</p>
+
+      <label for="srt">Captions (SRT)</label>
+      <textarea id="srt" name="srt" rows="8" class="mono">{{ srt }}</textarea>
+
+      <label>Frame</label>
+      <label class="radio"><input type="radio" name="layout_mode" value="blur" {{ 'checked' if not layout }}> Whole frame, blurred background</label>
+      <label class="radio"><input type="radio" name="layout_mode" value="split" {{ 'checked' if layout }}> Two areas stacked</label>
+      <div id="split">
+        <div class="row"><span class="muted">Draw on the picture:</span>
+          <label class="radio"><input type="radio" name="draw" value="top" checked> <span class="c-top">top area</span></label>
+          <label class="radio"><input type="radio" name="draw" value="bottom"> <span class="ok">bottom area</span></label></div>
+        <div class="frame" id="frame"><img src="/clips/{{ clip.id }}/frame.jpg" alt="Source frame" draggable="false" loading="lazy">
+          <div class="rect top" id="r-top"></div><div class="rect bottom" id="r-bottom"></div></div>
+        <input type="hidden" id="top" name="top" value="{{ (layout.top if layout else [0.7,0,0.3,0.33])|join(',') }}">
+        <input type="hidden" id="bottom" name="bottom" value="{{ (layout.bottom if layout else [0,0,1,1])|join(',') }}">
+      </div>
+      <label class="radio"><input type="checkbox" name="make_default" value="1"> Use this frame for new videos</label>
+      <p><button class="btn primary" type="submit">Save and render</button></p>
+    </form>
+    {% else %}<section class="card muted">The source video was removed, so this clip can no longer be edited.</section>{% endif %}
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), start = $('start'), end = $('end'), frame = $('frame');
+  if (!start) return;
+  const cut = {{ length }} - ({{ parts[-1][1] }} - {{ parts[0][0] }});
+  const showLength = () => $('len').textContent = (cut + parseFloat(end.value) - parseFloat(start.value)).toFixed(1);
+  start.oninput = end.oninput = showLength;
+  document.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => {
+    const [id, step] = b.dataset.nudge.split(':');
+    $(id).value = Math.max(0, parseFloat($(id).value) + Number(step)).toFixed(2); showLength();
+  });
+  const checked = name => document.querySelector(`[name=${name}]:checked`).value;
+  const toggle = () => $('split').hidden = checked('layout_mode') !== 'split';
+  document.querySelectorAll('[name=layout_mode]').forEach(r => r.onchange = toggle); toggle();
+  const paint = name => { const [x, y, w, h] = $(name).value.split(',').map(v => v * 100 + '%');
+    Object.assign($('r-' + name).style, {left: x, top: y, width: w, height: h}); };
+  ['top', 'bottom'].forEach(paint);
+  let from = null;
+  const at = e => { const b = frame.getBoundingClientRect(), clamp = v => Math.min(1, Math.max(0, v));
+    return [clamp((e.clientX - b.left) / b.width), clamp((e.clientY - b.top) / b.height)]; };
+  frame.onpointerdown = e => { from = at(e); frame.setPointerCapture(e.pointerId); };
+  frame.onpointermove = e => { if (!from) return; const to = at(e), name = checked('draw');
+    $(name).value = [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])]
+      .map(v => v.toFixed(4)).join(','); paint(name); };
+  frame.onpointerup = frame.onpointercancel = () => from = null;
+})();
+</script>
+{% endblock %}

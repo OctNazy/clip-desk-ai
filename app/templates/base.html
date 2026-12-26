@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Clip Desk{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css?v=2">
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="layout">
+  <nav class="side" aria-label="Sections">
+    <a class="logo" href="/"><i></i>Clip Desk</a>
+    {% for key, href, label in [('overview','/','Overview'),('clips','/clips','Clips'),('settings','/settings','Settings'),('logs','/logs','Log')] %}
+    <a class="item {{ 'on' if active == key }}" href="{{ href }}">{{ label }}</a>
+    {% endfor %}
+    <div class="me">{% if LOCAL_MODE %}Local mode, no login{% else %}Signed in as <b>{{ me }}</b>
+      <form method="post" action="/logout"><button class="btn sm" type="submit">Sign out</button></form>{% endif %}</div>
+  </nav>
+  <main>{% block main %}{% endblock %}</main>
+</div>
+</body>
+</html>

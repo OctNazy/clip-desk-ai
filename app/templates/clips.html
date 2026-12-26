@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Clips - Clip Desk{% endblock %}
+{% block main %}
+<div class="row"><h1>Clips</h1>
+  <div class="row" style="margin-left:auto;gap:8px">
+    {% for key, label in [('pending','To review'),('approved','Approved'),('rejected','Rejected')] %}
+    <a class="btn sm {{ 'primary' if status == key }}" href="/clips?status={{ key }}">{{ label }}</a>{% endfor %}
+  </div>
+</div>
+{% if not clips %}<section class="card muted">Nothing here.</section>{% endif %}
+<div class="grid wide">{% for c in clips %}{% include "_clip_card.html" %}{% endfor %}</div>
+{% endblock %}
